@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lauqta Launcher - Pro Edition</title>
+    <link href="https://fonts.cdnfonts.com/css/minecraft-4" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --primary-red: #ff1a1a;
+            --dark-bg: #0a0a0a;
+            --panel-bg: rgba(15, 15, 15, 0.98);
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: var(--dark-bg);
+            color: #e0e0e0; font-family: 'Minecraft', sans-serif;
+            overflow: hidden; touch-action: manipulation;
+        }
+
+        /* --- Cinematic Letter Intro --- */
+        #intro-screen {
+            position: fixed; inset: 0; z-index: 9999;
+            background: black; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+        }
+
+        .letter-container { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+
+        .letter {
+            font-size: 3rem; font-weight: bold; color: var(--primary-red);
+            opacity: 0; filter: blur(20px) brightness(5);
+            transform: scale(2);
+            display: inline-block;
+            animation: letter-pop 0.6s forwards;
+        }
+        @media (min-width: 768px) { .letter { font-size: 5rem; gap: 8px; } }
+
+        @keyframes letter-pop {
+            to {
+                opacity: 1; filter: blur(0px) brightness(1);
+                transform: scale(1);
+                text-shadow: 0 0 20px var(--primary-red);
+            }
+        }
+
+        /* --- Launcher Layout (Responsive) --- */
+        #launcher-main {
+            height: 100vh; display: none; grid-template-columns: 1fr;
+            background: var(--dark-bg);
+        }
+
+        @media (min-width: 768px) {
+            #launcher-main { grid-template-columns: 260px 1fr; }
+        }
+
+        .sidebar {
+            background: #000;
+            border-right: 1px solid rgba(255, 26, 26, 0.2);
+            display: flex; flex-direction: column; padding: 2rem 0;
+            z-index: 50;
+        }
+
+        /* Mobile Bottom Nav */
+        @media (max-width: 767px) {
+            .sidebar {
+                position: fixed; bottom: 0; left: 0; right: 0;
+                height: 70px; flex-direction: row; padding: 0;
+                border-right: none; border-top: 1px solid rgba(255, 26, 26, 0.2);
+                justify-content: space-around; align-items: center;
+            }
+            .sidebar h1, .sidebar p, .sidebar .px-6 { display: none; }
+            .nav-item { margin: 0 !important; padding: 0.5rem !important; flex-direction: column; gap: 4px !important; font-size: 10px; }
+            .content-area { padding-bottom: 80px !important; }
+        }
+
+        .nav-item {
+            padding: 1rem 2rem; margin: 0.25rem 1rem; cursor: pointer;
+            transition: 0.2s; border-radius: 4px; display: flex;
+            align-items: center; gap: 12px; color: #666; fill: #666;
+        }
+        .nav-item svg { width: 18px; height: 18px; transition: 0.2s; }
+        .nav-item.active {
+            color: white; fill: white; background: var(--primary-red);
+            box-shadow: 0 4px 15px rgba(255, 26, 26, 0.4);
+        }
+
+        .mc-card {
+            background: var(--panel-bg); border: 2px solid #222;
+            border-bottom: 5px solid #000; padding: 1.5rem;
+            box-shadow: 8px 8px 0px rgba(0,0,0,0.5);
+        }
+
+        .mc-btn {
+            background: #444; border: 2px solid #000;
+            border-bottom: 4px solid #111; padding: 10px 20px;
+            color: white; text-transform: uppercase; cursor: pointer;
+            transition: transform 0.1s; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .mc-btn:active { transform: translateY(2px); border-bottom-width: 0; }
+        .mc-btn-primary { background: var(--primary-red) !important; border-color: #800000 !important; }
+
+        /* --- Mobile Controls --- */
+        #mobile-controls {
+            position: fixed; bottom: 20px; left: 0; right: 0;
+            display: none; justify-content: space-between; align-items: flex-end;
+            padding: 0 20px; z-index: 2000; pointer-events: none;
+        }
+
+        .d-pad {
+            display: grid; grid-template-columns: repeat(3, 50px);
+            grid-template-rows: repeat(3, 50px); gap: 5px; pointer-events: auto;
+        }
+        .control-btn {
+            background: rgba(255, 255, 255, 0.2); border: 2px solid rgba(255,255,255,0.4);
+            border-radius: 8px; width: 50px; height: 50px; display: flex;
+            align-items: center; justify-content: center; font-weight: bold;
+            -webkit-user-select: none; user-select: none;
+        }
+        .control-btn:active { background: rgba(255, 26, 26, 0.5); }
+
+        .action-pad {
+            display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
+        }
+
+        /* --- Game View --- */
+        #game-view { display: none; position: fixed; inset: 0; z-index: 1000; background: #000; }
+        #game-frame { width: 100%; height: 100%; border: none; background: #000; }
+        
+        #vignette-effect { position: fixed; inset: 0; pointer-events: none; z-index: 1001; background: radial-gradient(circle, transparent 30%, rgba(0,0,0,0.9) 150%); display: none; }
+        
+        .rtx-layer {
+            position: absolute; inset: 0; pointer-events: none;
+            mix-blend-mode: screen; opacity: 0; transition: 0.3s;
+            background: radial-gradient(circle at 50% 50%, rgba(255,26,26,0.05), transparent);
+            z-index: 999;
+        }
+
+        #in-game-menu {
+            display: none; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); z-index: 1010; width: 90%; max-width: 320px;
+        }
+
+        /* Switches & Sliders */
+        .mc-switch { position: relative; display: inline-block; width: 44px; height: 20px; }
+        .mc-switch input { opacity: 0; width: 0; height: 0; }
+        .mc-slider { position: absolute; cursor: pointer; inset: 0; background-color: #333; border: 2px solid #000; }
+        .mc-slider:before { position: absolute; content: ""; height: 12px; width: 12px; left: 2px; bottom: 2px; background-color: #fff; border: 2px solid #000; transition: .1s; }
+        input:checked + .mc-slider { background-color: var(--primary-red); }
+        input:checked + .mc-slider:before { transform: translateX(24px); }
+    </style>
+</head>
+<body>
+
+    <!-- Intro -->
+    <div id="intro-screen">
+        <div class="letter-container" id="logo-container"></div>
+        <div class="mt-12 w-48 h-0.5 bg-neutral-900 relative">
+            <div id="load-bar" class="absolute h-full bg-red-600 w-0 transition-all duration-300"></div>
+        </div>
+        <p class="text-[10px] text-neutral-600 mt-4 uppercase animate-pulse">Tap anywhere to initialize</p>
+    </div>
+
+    <!-- Main UI -->
+    <div id="launcher-main">
+        <div class="sidebar">
+            <div class="px-8 mb-10">
+                <h1 class="text-2xl font-bold text-red-600">LAUQTA</h1>
+                <p class="text-[10px] text-gray-500 tracking-[0.2em]">ULTRA CLIENT</p>
+            </div>
+            <nav class="flex-grow flex md:block">
+                <div class="nav-item active" onclick="switchView('home', this)">
+                    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                    <span>HOME</span>
+                </div>
+                <div class="nav-item" onclick="switchView('mods', this)">
+                    <svg viewBox="0 0 24 24"><path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+                    <span>MODS</span>
+                </div>
+                <div class="nav-item" onclick="switchView('settings', this)">
+                    <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                    <span>SETTINGS</span>
+                </div>
+            </nav>
+            <div class="px-6 mb-6">
+                <div class="bg-white/5 p-3 rounded border border-red-900/30 flex items-center gap-3">
+                    <img id="side-pfp" class="w-10 h-10 border-2 border-black" src="https://api.dicebear.com/7.x/pixel-art/svg?seed=Lauqta">
+                    <div class="overflow-hidden">
+                        <div id="side-name" class="text-sm font-bold truncate">Guest</div>
+                        <div class="text-[9px] text-red-500">PRO</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-area p-6 md:p-10 overflow-y-auto bg-[#0a0a0a]">
+            <!-- Home -->
+            <section id="view-home" class="view-section block">
+                <h2 class="text-4xl md:text-6xl font-bold mb-6">WELCOME <br><span class="text-red-600" id="welcome-name">BACK</span></h2>
+                <div class="mc-card w-full md:inline-block md:min-w-[400px]">
+                    <h3 class="text-[10px] text-gray-400 mb-4 uppercase tracking-widest">Instance</h3>
+                    <div class="flex flex-col md:flex-row gap-4">
+                        <select class="bg-black border border-neutral-800 p-3 text-sm flex-grow outline-none cursor-pointer">
+                            <option>Lauqta Optimization (1.8.9)</option>
+                            <option>Vanilla (1.20.1)</option>
+                        </select>
+                        <button onclick="launchGame()" class="mc-btn mc-btn-primary px-12 font-bold py-4 md:py-2">PLAY</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mods -->
+            <section id="view-mods" class="view-section hidden">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                    <h2 class="text-2xl md:text-3xl font-bold">MOD <span class="text-red-600">MANAGER</span></h2>
+                    <label class="mc-btn text-[10px] cursor-pointer w-full md:w-auto">
+                        + ADD MOD
+                        <input type="file" id="mod-upload" class="hidden" accept=".jar,.zip,.json">
+                    </label>
+                </div>
+                <div class="mc-card min-h-[300px]">
+                    <div id="mod-list"></div>
+                </div>
+            </section>
+
+            <!-- Settings -->
+            <section id="view-settings" class="view-section hidden">
+                <h2 class="text-2xl md:text-3xl font-bold mb-8">USER <span class="text-red-600">PROFILE</span></h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="mc-card">
+                        <label class="text-xs block mb-2 text-gray-400 uppercase">USERNAME</label>
+                        <input type="text" id="user-input" class="bg-black border border-neutral-800 w-full p-3 outline-none mb-6 text-white">
+                        
+                        <label class="text-xs block mb-2 text-gray-400 uppercase">AVATAR</label>
+                        <label class="mc-btn w-full block text-center text-xs">
+                            UPLOAD PHOTO
+                            <input type="file" id="pfp-input" class="hidden" accept="image/*">
+                        </label>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Game View -->
+    <div id="game-view">
+        <div id="vignette-effect"></div>
+        <div id="rtx-glow" class="rtx-layer"></div>
+        
+        <div class="absolute top-4 left-4 z-[1020] flex gap-2">
+            <button onclick="toggleMenu()" class="mc-btn text-[10px] px-3">MENU</button>
+            <button onclick="exitGame()" class="mc-btn text-[10px] bg-red-600 px-3">QUIT</button>
+        </div>
+
+        <!-- In-Game Menu (Modal for mobile friendliness) -->
+        <div id="in-game-menu" class="mc-card">
+            <h4 class="text-red-600 text-sm mb-4 border-b border-red-900/50 pb-2">SHADERS</h4>
+            <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px]">RTX MODE</span>
+                    <label class="mc-switch"><input type="checkbox" id="rtx-toggle"><span class="mc-slider"></span></label>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px]">VIGNETTE</span>
+                    <label class="mc-switch"><input type="checkbox" id="vig-toggle"><span class="mc-slider"></span></label>
+                </div>
+                <div>
+                    <label class="text-[9px] block text-gray-400">SATURATION</label>
+                    <input type="range" id="sat-slider" min="0" max="200" value="100">
+                </div>
+                <button onclick="toggleMenu()" class="mc-btn w-full text-[10px] mt-2">CLOSE</button>
+            </div>
+        </div>
+
+        <!-- Mobile Controls Overlay -->
+        <div id="mobile-controls">
+            <div class="d-pad">
+                <div></div>
+                <div class="control-btn" id="ctrl-up">W</div>
+                <div></div>
+                <div class="control-btn" id="ctrl-left">A</div>
+                <div class="control-btn" id="ctrl-down">S</div>
+                <div class="control-btn" id="ctrl-right">D</div>
+            </div>
+            <div class="action-pad">
+                <div class="control-btn w-16 h-16 bg-red-600/30" id="ctrl-jump">JMP</div>
+                <div class="control-btn w-12 h-12" id="ctrl-sneak">SNK</div>
+            </div>
+        </div>
+
+        <iframe id="game-frame" src=""></iframe>
+    </div>
+
+    <script>
+        // --- Core Sound Logic ---
+        // Enhanced to handle environment file resolution
+        const clickSoundPath = './minecraft_click.mp3';
+        const clickSound = new Audio();
+        
+        function setupAudio() {
+            // Add a proper source with error fallback
+            const source = document.createElement('source');
+            source.src = clickSoundPath;
+            source.type = 'audio/mpeg';
+            clickSound.appendChild(source);
+            clickSound.preload = 'auto';
+            clickSound.load();
+        }
+
+        function playClick() {
+            try {
+                // If the file fails to load or element has no source, we catch it silently
+                // to prevent UNHANDLEDREJECTION crashes.
+                const sound = clickSound.cloneNode();
+                sound.volume = 0.5;
+                const playPromise = sound.play();
+                
+                if (playPromise !== undefined) {
+                    playPromise.catch(error => {
+                        console.warn("Audio skipped: ", error.message);
+                    });
+                }
+            } catch(e) {
+                console.warn("Audio logic failed silently.");
+            }
+        }
+
+        // Initialize on interaction
+        window.addEventListener('touchstart', () => { setupAudio(); }, { once: true });
+        window.addEventListener('mousedown', () => { setupAudio(); }, { once: true });
+
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('.mc-btn, .nav-item, .mc-slider, .control-btn, input, select')) {
+                playClick();
+            }
+        }, true);
+
+        // --- State ---
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        
+        const state = {
+            username: localStorage.getItem('lauqta_name') || 'LauqtaPlayer',
+            pfp: localStorage.getItem('lauqta_pfp') || 'https://api.dicebear.com/7.x/pixel-art/svg?seed=Lauqta',
+            mods: JSON.parse(localStorage.getItem('lauqta_mods')) || [
+                { id: 1, name: "OptiFine_HD_U_L5.jar", desc: "FPS Boost" },
+                { id: 2, name: "KeystrokesMod_v5.jar", desc: "Input HUD" }
+            ],
+            settings: JSON.parse(localStorage.getItem('lauqta_settings')) || { rtx: false, vig: false, sat: 100, br: 100 }
+        };
+
+        // --- Intro Logic ---
+        const logoText = "LAUQTA";
+        const container = document.getElementById('logo-container');
+        logoText.split('').forEach((char, i) => {
+            const span = document.createElement('span');
+            span.innerText = char;
+            span.className = 'letter';
+            span.style.animationDelay = `${i * 0.1}s`;
+            container.appendChild(span);
+        });
+
+        setTimeout(() => {
+            document.getElementById('load-bar').style.width = '100%';
+            setTimeout(() => {
+                document.getElementById('intro-screen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('intro-screen').style.display = 'none';
+                    document.getElementById('launcher-main').style.display = isMobile ? 'block' : 'grid';
+                    initUser();
+                    renderMods();
+                }, 800);
+            }, 800);
+        }, 1500);
+
+        // --- UI Interactions ---
+        function switchView(view, btn) {
+            document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('view-' + view).classList.remove('hidden');
+            btn.classList.add('active');
+        }
+
+        function initUser() {
+            document.getElementById('user-input').value = state.username;
+            document.getElementById('welcome-name').innerText = state.username;
+            document.getElementById('side-name').innerText = state.username;
+            document.getElementById('side-pfp').src = state.pfp;
+        }
+
+        document.getElementById('user-input').onchange = (e) => {
+            state.username = e.target.value;
+            localStorage.setItem('lauqta_name', state.username);
+            initUser();
+        };
+
+        document.getElementById('pfp-input').onchange = function(e) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                state.pfp = ev.target.result;
+                localStorage.setItem('lauqta_pfp', state.pfp);
+                initUser();
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        };
+
+        function renderMods() {
+            const list = document.getElementById('mod-list');
+            list.innerHTML = state.mods.map(mod => `
+                <div class="mod-item">
+                    <div>
+                        <div class="text-xs font-bold text-white">${mod.name}</div>
+                        <div class="text-[9px] text-gray-500 uppercase">${mod.desc}</div>
+                    </div>
+                    <button class="text-red-600 text-[10px] font-bold" onclick="removeMod(${mod.id})">X</button>
+                </div>
+            `).join('') || '<div class="text-center text-gray-600 mt-10 text-xs">No mods found.</div>';
+            localStorage.setItem('lauqta_mods', JSON.stringify(state.mods));
+        }
+
+        function removeMod(id) {
+            state.mods = state.mods.filter(m => m.id !== id);
+            renderMods();
+        }
+
+        // --- Mobile Control Logic ---
+        function setupMobileControls() {
+            if (!isMobile) return;
+            document.getElementById('mobile-controls').style.display = 'flex';
+            
+            const keyMap = {
+                'ctrl-up': 'KeyW', 'ctrl-down': 'KeyS', 'ctrl-left': 'KeyA', 'ctrl-right': 'KeyD',
+                'ctrl-jump': 'Space', 'ctrl-sneak': 'ShiftLeft'
+            };
+
+            const gameFrame = document.getElementById('game-frame');
+
+            Object.keys(keyMap).forEach(id => {
+                const btn = document.getElementById(id);
+                const keyCode = keyMap[id];
+
+                const trigger = (type) => {
+                    const event = new KeyboardEvent(type, { 
+                        code: keyCode, 
+                        key: keyCode === 'Space' ? ' ' : keyCode.replace('Key', '').toLowerCase(),
+                        bubbles: true 
+                    });
+                    gameFrame.contentWindow.document.dispatchEvent(event);
+                };
+
+                btn.addEventListener('touchstart', (e) => { e.preventDefault(); trigger('keydown'); });
+                btn.addEventListener('touchend', (e) => { e.preventDefault(); trigger('keyup'); });
+            });
+        }
+
+        // --- Game Management ---
+        function launchGame() {
+            const frame = document.getElementById('game-frame');
+            frame.src = "https://mcon.vercel.app/";
+            document.getElementById('game-view').style.display = 'block';
+            setupMobileControls();
+            applyGraphics();
+        }
+
+        function exitGame() {
+            document.getElementById('game-view').style.display = 'none';
+            document.getElementById('game-frame').src = "";
+            document.getElementById('mobile-controls').style.display = 'none';
+        }
+
+        function toggleMenu() {
+            const menu = document.getElementById('in-game-menu');
+            menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function applyGraphics() {
+            const frame = document.getElementById('game-frame');
+            const rtxGlow = document.getElementById('rtx-glow');
+            const vig = document.getElementById('vignette-effect');
+            const s = state.settings;
+
+            let filters = `brightness(${s.br || 100}%) saturate(${s.sat}%)`;
+            if (s.rtx) {
+                filters += ` contrast(1.2) brightness(1.1)`;
+                rtxGlow.style.opacity = '1';
+            } else {
+                rtxGlow.style.opacity = '0';
+            }
+
+            frame.style.filter = filters;
+            vig.style.display = s.vig ? 'block' : 'none';
+            localStorage.setItem('lauqta_settings', JSON.stringify(s));
+        }
+
+        ['rtx-toggle', 'vig-toggle', 'sat-slider'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.oninput = () => {
+                    const key = id.split('-')[0];
+                    state.settings[key] = el.type === 'checkbox' ? el.checked : el.value;
+                    applyGraphics();
+                };
+            }
+        });
+    </script>
+</body>
+</html>
